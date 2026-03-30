@@ -1,0 +1,18 @@
+# Provider binary
+terraform-provider-networkutils
+terraform-provider-networkutils.exe
+
+# Test artifacts
+coverage.out
+coverage.html
+
+# GoReleaser output
+dist/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+*.swp
