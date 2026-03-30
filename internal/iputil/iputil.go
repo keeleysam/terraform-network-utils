@@ -732,7 +732,16 @@ func NAT64Synthesize(ipv4Str, prefixStr string, useMixed bool) (string, error) {
 }
 
 // NAT64Extract extracts the embedded IPv4 address from a NAT64 IPv6 address.
-func NAT64Extract(ipv6Str string, prefixLen int64) (string, error) {
+// NAT64Extract recovers the IPv4 address embedded in a NAT64 IPv6 address.
+//
+// With no prefix (nat64PrefixStr == ""): extracts the last 32 bits of the IPv6
+// address as a dotted-decimal IPv4 address. This is correct for the common /96
+// case (including the Well-Known Prefix 64:ff9b::/96) and requires no knowledge
+// of which prefix was used.
+//
+// With a prefix: uses the RFC 6052 byte layout for that prefix length, which is
+// needed for /32–/64 prefixes where the IPv4 bytes don't sit in the last 32 bits.
+func NAT64Extract(ipv6Str, nat64PrefixStr string) (string, error) {
 	ip, err := ParseAddr(ipv6Str)
 	if err != nil {
 		return "", err
@@ -740,9 +749,18 @@ func NAT64Extract(ipv6Str string, prefixLen int64) (string, error) {
 	if ip.Is4() {
 		return "", fmt.Errorf("expected IPv6 address, got %q", ipv6Str)
 	}
-	pl := int(prefixLen)
+	// No prefix supplied: extract the last 32 bits directly (/96 behaviour).
+	if nat64PrefixStr == "" {
+		raw := ip.As16()
+		return netip.AddrFrom4([4]byte{raw[12], raw[13], raw[14], raw[15]}).String(), nil
+	}
+	p, err := netip.ParsePrefix(nat64PrefixStr)
+	if err != nil {
+		return "", fmt.Errorf("invalid NAT64 prefix %q: %w", nat64PrefixStr, err)
+	}
+	pl := p.Bits()
 	if !nat64ValidPrefixLengths[pl] {
-		return "", fmt.Errorf("prefix_len must be 32, 40, 48, 56, 64, or 96; got %d", pl)
+		return "", fmt.Errorf("NAT64 prefix length must be 32, 40, 48, 56, 64, or 96; got /%d", pl)
 	}
 	v4 := nat64ExtractIPv4(ip.As16(), pl)
 	return netip.AddrFrom4(v4).String(), nil

@@ -10,42 +10,44 @@ Uses [`go4.org/netipx`](https://pkg.go.dev/go4.org/netipx) for set operations, p
 
 ## Function reference
 
-| Function | Signature | Returns |
-|---|---|---|
-| `cidr_merge` | `(cidrs list(string))` | `list(string)` |
-| `cidr_subtract` | `(input list(string), exclude list(string))` | `list(string)` |
-| `cidr_intersect` | `(a list(string), b list(string))` | `list(string)` |
-| `cidr_expand` | `(cidr string)` | `list(string)` |
-| `cidr_enumerate` | `(cidr string, newbits number)` | `list(string)` |
-| `range_to_cidrs` | `(first_ip string, last_ip string)` | `list(string)` |
-| `cidr_find_free` | `(pool list(string), used list(string), prefix_len number)` | `string\|null` |
-| `ip_in_cidr` | `(ip string, cidr string)` | `bool` |
-| `ip_in_cidrs` | `(ip string, cidrs list(string))` | `list(string)` |
-| `cidr_contains` | `(cidr string, other string)` | `bool` |
-| `cidr_overlaps` | `(a string, b string)` | `bool` |
-| `cidrs_overlap_any` | `(a list(string), b list(string))` | `bool` |
-| `cidrs_are_disjoint` | `(cidrs list(string))` | `bool` |
-| `cidr_host_count` | `(cidr string)` | `number` |
-| `cidr_usable_host_count` | `(cidr string)` | `number` |
-| `cidr_first_ip` | `(cidr string)` | `string` |
-| `cidr_last_ip` | `(cidr string)` | `string` |
-| `cidr_prefix_length` | `(cidr string)` | `number` |
-| `cidr_wildcard` | `(cidr string)` | `string` |
-| `ip_add` | `(ip string, n number)` | `string` |
-| `ip_subtract` | `(a string, b string)` | `number` |
-| `ip_version` | `(ip string)` | `number` |
-| `cidr_version` | `(cidr string)` | `number` |
-| `ip_is_private` | `(ip string)` | `bool` |
-| `cidr_is_private` | `(cidr string)` | `bool` |
-| `cidr_filter_version` | `(cidrs list(string), version number)` | `list(string)` |
-| `nat64_prefix_valid` | `(prefix string)` | `bool` |
-| `nat64_synthesize` | `(ipv4 string, prefix string [, use_hex bool])` | `string` |
-| `nat64_extract` | `(ipv6 string, prefix_len number)` | `string` |
-| `nat64_synthesize_cidrs` | `(ipv4_cidrs list(string), prefix string [, use_hex bool])` | `list(string)` |
-| `nat64_ipv4_cidr_to_ipv6_cidr` | `(ipv4_cidr string, prefix string [, use_hex bool])` | `string` |
-| `nptv6_translate` | `(ipv6 string, from_prefix string, to_prefix string)` | `string` |
-| `ip_to_mixed_notation` | `(ip string)` | `string` |
-| `ipv4_to_ipv4_mapped` | `(ipv4 string)` | `string` |
+The **Backed by** column matters for understanding where bugs live. Functions backed by `netipx` or `net/netip` are thin parsing wrappers — if the logic is wrong, it's almost certainly in the upstream library, not here. Functions with custom or RFC-derived implementations are where this provider adds real logic of its own.
+
+| Function | Signature | Returns | Backed by |
+|---|---|---|---|
+| `cidr_merge` | `(cidrs list(string))` | `list(string)` | netipx `IPSetBuilder` + `Prefixes()` |
+| `cidr_subtract` | `(input list(string), exclude list(string))` | `list(string)` | netipx `IPSetBuilder` |
+| `cidr_intersect` | `(a list(string), b list(string))` | `list(string)` | netipx `IPSetBuilder.Intersect` |
+| `cidr_expand` | `(cidr string)` | `list(string)` | custom iterator |
+| `cidr_enumerate` | `(cidr string, newbits number)` | `list(string)` | custom iterator |
+| `range_to_cidrs` | `(first_ip string, last_ip string)` | `list(string)` | netipx `IPRange.Prefixes()` |
+| `cidr_find_free` | `(pool list(string), used list(string), prefix_len number)` | `string\|null` | netipx `IPSet.RemoveFreePrefix()` |
+| `ip_in_cidr` | `(ip string, cidr string)` | `bool` | `net/netip` `Prefix.Contains` |
+| `ip_in_cidrs` | `(ip string, cidrs list(string))` | `list(string)` | `net/netip` `Prefix.Contains` |
+| `cidr_contains` | `(cidr string, other string)` | `bool` | netipx `IPSet.ContainsPrefix/Contains` |
+| `cidr_overlaps` | `(a string, b string)` | `bool` | `net/netip` `Prefix.Overlaps` |
+| `cidrs_overlap_any` | `(a list(string), b list(string))` | `bool` | netipx `IPSet.OverlapsPrefix` |
+| `cidrs_are_disjoint` | `(cidrs list(string))` | `bool` | netipx `IPSet.OverlapsPrefix` |
+| `cidr_host_count` | `(cidr string)` | `number` | custom (bit math) |
+| `cidr_usable_host_count` | `(cidr string)` | `number` | custom (bit math + RFC 3021) |
+| `cidr_first_ip` | `(cidr string)` | `string` | `net/netip` `Prefix.Addr` |
+| `cidr_last_ip` | `(cidr string)` | `string` | netipx `RangeOfPrefix().To()` |
+| `cidr_prefix_length` | `(cidr string)` | `number` | `net/netip` `Prefix.Bits` |
+| `cidr_wildcard` | `(cidr string)` | `string` | custom (bit math, IPv4 only) |
+| `ip_add` | `(ip string, n number)` | `string` | custom (overflow-safe arithmetic) |
+| `ip_subtract` | `(a string, b string)` | `number` | custom (overflow-safe arithmetic) |
+| `ip_version` | `(ip string)` | `number` | `net/netip` `Addr.Is4` |
+| `cidr_version` | `(cidr string)` | `number` | `net/netip` `Prefix.Addr.Is4` |
+| `ip_is_private` | `(ip string)` | `bool` | custom (RFC 1918/4193/6598 table) |
+| `cidr_is_private` | `(cidr string)` | `bool` | custom (RFC 1918/4193/6598 table) |
+| `cidr_filter_version` | `(cidrs list(string), version number)` | `list(string)` | custom |
+| `nat64_prefix_valid` | `(prefix string)` | `bool` | custom (RFC 6052 rules) |
+| `nat64_synthesize` | `(ipv4 string, prefix string [, use_hex bool])` | `string` | custom (RFC 6052 §2.2) |
+| `nat64_extract` | `(ipv6 string [, nat64_prefix string])` | `string` | custom (RFC 6052 §2.2) |
+| `nat64_synthesize_cidrs` | `(ipv4_cidrs list(string), prefix string [, use_hex bool])` | `list(string)` | custom (RFC 6052 §2.2) |
+| `nat64_ipv4_cidr_to_ipv6_cidr` | `(ipv4_cidr string, prefix string [, use_hex bool])` | `string` | custom (RFC 6052 §2.2) |
+| `nptv6_translate` | `(ipv6 string, from_prefix string, to_prefix string)` | `string` | custom (RFC 6296 checksum-neutral) |
+| `ip_to_mixed_notation` | `(ip string)` | `string` | custom (RFC 5952 mixed format) |
+| `ipv4_to_ipv4_mapped` | `(ipv4 string)` | `string` | custom (RFC 4291 §2.5.5.2) |
 
 ---
 
@@ -514,13 +516,19 @@ provider::networkutils::nat64_synthesize("192.0.2.1", "64:ff9b::/96", true)
 #### `nat64_extract`
 
 ```
-nat64_extract(ipv6 string, prefix_len number) → string
+nat64_extract(ipv6 string [, nat64_prefix string]) → string
 ```
 
-Extracts the embedded IPv4 address from a NAT64 IPv6 address using the RFC 6052 byte layout for the given prefix length.
+Recovers the IPv4 address from a NAT64 IPv6 address.
+
+With no second argument, extracts the last 32 bits directly — correct for any `/96` NAT64 prefix including the Well-Known Prefix `64:ff9b::/96`, and by far the most common case. With an optional `nat64_prefix` argument, uses the RFC 6052 byte layout for that prefix length instead — needed for `/32`–`/64` prefixes where the IPv4 bytes don't sit in the last 32 bits.
 
 ```hcl
-provider::networkutils::nat64_extract("64:ff9b::c000:201", 96) # → "192.0.2.1"
+# Common case — /96, no prefix needed
+provider::networkutils::nat64_extract("64:ff9b::c000:201")          # → "192.0.2.1"
+
+# Non-/96 prefix — specify it explicitly
+provider::networkutils::nat64_extract("2001:db8::c0:2:2100:0", "2001:db8::/64")  # → "192.0.2.33"
 ```
 
 **When to use:** reverse-mapping NAT64 addresses in flow logs or firewall hits back to the original IPv4; ACL generation from IPv6 traffic records.

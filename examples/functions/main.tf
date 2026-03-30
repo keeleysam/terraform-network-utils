@@ -429,7 +429,9 @@ output "nat64_address_hex" { value = local.nat64_address_hex }
 # or debugging NAT64 translations.
 locals {
   nat64_seen     = "64:ff9b::cb00:7105" # observed in flow logs
-  original_ipv4  = provider::networkutils::nat64_extract(local.nat64_seen, 96)
+  original_ipv4  = provider::networkutils::nat64_extract(local.nat64_seen)
+  # With a non-/96 prefix, pass it explicitly so the RFC 6052 byte layout is used:
+  # original_ipv4  = provider::networkutils::nat64_extract(local.nat64_seen, "2001:db8::/48")
   # → "203.0.113.5"
 }
 

@@ -358,24 +358,34 @@ func TestNAT64Synthesize(t *testing.T) {
 }
 
 func TestNAT64Extract(t *testing.T) {
-	// Round-trip: synthesize then extract should recover the original IPv4.
-	ipv4s := []string{"192.0.2.1", "10.0.0.1", "203.0.113.255"}
-	prefixes := []struct {
-		prefix string
-		pl     int64
-	}{
-		{"64:ff9b::/96", 96},
-		{"2001:db8::/64", 64},
+	// No prefix arg: last-32-bits extraction, correct for /96.
+	got, err := NAT64Extract("64:ff9b::c000:201", "")
+	fatalOnErr(t, err)
+	if got != "192.0.2.1" {
+		t.Errorf("no-prefix extract: got %q", got)
 	}
-	for _, pf := range prefixes {
-		for _, ip := range ipv4s {
-			t.Run(pf.prefix+"_"+ip, func(t *testing.T) {
-				syn, err := NAT64Synthesize(ip, pf.prefix, false)
+
+	// Round-trip for /96: synthesize then extract with no prefix arg.
+	for _, ip := range []string{"192.0.2.1", "10.0.0.1", "203.0.113.255"} {
+		syn, err := NAT64Synthesize(ip, "64:ff9b::/96", false)
+		fatalOnErr(t, err)
+		back, err := NAT64Extract(syn, "")
+		fatalOnErr(t, err)
+		if back != ip {
+			t.Errorf("no-prefix round-trip %q: got %q via %q", ip, back, syn)
+		}
+	}
+
+	// With prefix arg: uses RFC 6052 layout for non-/96.
+	for _, prefix := range []string{"64:ff9b::/96", "2001:db8::/64"} {
+		for _, ip := range []string{"192.0.2.1", "10.0.0.1"} {
+			t.Run(prefix+"_"+ip, func(t *testing.T) {
+				syn, err := NAT64Synthesize(ip, prefix, false)
 				fatalOnErr(t, err)
-				got, err := NAT64Extract(syn, pf.pl)
+				got, err := NAT64Extract(syn, prefix)
 				fatalOnErr(t, err)
 				if got != ip {
-					t.Errorf("round-trip: got %q, want %q (via %q)", got, ip, syn)
+					t.Errorf("prefix round-trip: got %q, want %q (via %q)", got, ip, syn)
 				}
 			})
 		}
@@ -494,7 +504,7 @@ func TestParseErrors(t *testing.T) {
 	_, err = CIDRWildcard("bad");           wantErr(t, err)
 	_, err = IPAdd("bad", 1);               wantErr(t, err)
 	_, err = NAT64Synthesize("bad", "64:ff9b::/96", false); wantErr(t, err)
-	_, err = NAT64Extract("bad", 96);       wantErr(t, err)
+	_, err = NAT64Extract("bad", ""); wantErr(t, err)
 	_, err = NPTv6Translate("bad", "fd00::/48", "2001:db8::/48"); wantErr(t, err)
 }
 
@@ -762,26 +772,28 @@ func TestNAT64AllPrefixLengths(t *testing.T) {
 	// Use a distinct IPv4 address that exercises all 4 bytes distinctly.
 	ipv4 := "192.168.10.99" // 0xC0, 0xA8, 0x0A, 0x63
 
-	prefixes := []struct {
-		prefix string
-		pl     int64
-	}{
-		{"2001:db8::/32", 32},
-		{"2001:db8::/40", 40},
-		{"2001:db8::/48", 48},
-		{"2001:db8::/56", 56},
-		{"2001:db8::/64", 64},
-		{"64:ff9b::/96", 96},
+	prefixes := []string{
+		"2001:db8::/32",
+		"2001:db8::/40",
+		"2001:db8::/48",
+		"2001:db8::/56",
+		"2001:db8::/64",
+		"64:ff9b::/96",
 	}
-	for _, pf := range prefixes {
-		t.Run(pf.prefix, func(t *testing.T) {
-			syn, err := NAT64Synthesize(ipv4, pf.prefix, false)
+	for _, prefix := range prefixes {
+		t.Run(prefix, func(t *testing.T) {
+			syn, err := NAT64Synthesize(ipv4, prefix, false)
 			fatalOnErr(t, err)
-			back, err := NAT64Extract(syn, pf.pl)
+			// /96 can use the no-arg form; others need the prefix for layout.
+			extractPrefix := prefix
+			if prefix == "64:ff9b::/96" {
+				extractPrefix = ""
+			}
+			back, err := NAT64Extract(syn, extractPrefix)
 			fatalOnErr(t, err)
 			if back != ipv4 {
 				t.Errorf("round-trip via %s: got %q, want %q (synthesized: %q)",
-					pf.prefix, back, ipv4, syn)
+					prefix, back, ipv4, syn)
 			}
 		})
 	}
@@ -816,5 +828,71 @@ func TestIPSubtract(t *testing.T) {
 	wantErr(t, err)
 	// IPv6 overflow (high 64 bits differ)
 	_, err = IPSubtract("2001:db8::1", "fd00::1")
+	wantErr(t, err)
+}
+
+// ---- Specific custom-logic edge cases not yet covered -----------------------
+
+func TestCIDRHostCountLargeIPv6(t *testing.T) {
+	// hostBits >= 63 cap (e.g. /0 IPv6 = 2^128 hosts)
+	n, err := CIDRHostCount("::/0")
+	fatalOnErr(t, err)
+	if n != int64(^uint64(0)>>1) {
+		t.Errorf("expected MaxInt64 for ::/0, got %d", n)
+	}
+	n, err = CIDRHostCount("::/1")
+	fatalOnErr(t, err)
+	if n != int64(^uint64(0)>>1) {
+		t.Errorf("expected MaxInt64 for ::/1, got %d", n)
+	}
+}
+
+func TestIPToMixedNotationNoCompression(t *testing.T) {
+	// All 6 hex groups non-zero → no :: compression.
+	// 2001:db8:cafe:babe:dead:beef with v4 1.2.3.4
+	got, err := IPToMixedNotation("2001:db8:cafe:babe:dead:beef:102:304")
+	fatalOnErr(t, err)
+	if got != "2001:db8:cafe:babe:dead:beef:1.2.3.4" {
+		t.Errorf("got %q", got)
+	}
+	// Single zero group (bestLen=1, no compression)
+	got, err = IPToMixedNotation("2001:db8:0:1:2:3:102:304")
+	fatalOnErr(t, err)
+	if got != "2001:db8:0:1:2:3:1.2.3.4" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestIPAddIPv6Carry(t *testing.T) {
+	// Adding 1 to MaxUint64 in the low half should carry into the high half.
+	// Address with lo = MaxUint64: the address is 0:0:0:0:ffff:ffff:ffff:ffff
+	// = "::ffff:ffff:ffff:ffff"
+	got, err := IPAdd("::ffff:ffff:ffff:ffff", 1)
+	fatalOnErr(t, err)
+	// hi was 0, lo was MaxUint64. Adding 1: newLo=0, carry=1, newHi=1.
+	// Address: hi=1, lo=0 = 0:0:0:1:: = "0:0:0:1::" compressed
+	if got != "0:0:0:1::" {
+		t.Errorf("carry: got %q, want 0:0:0:1::", got)
+	}
+	// Overflow: adding 1 to the max IPv6 address should error
+	_, err = IPAdd("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", 1)
+	wantErr(t, err)
+}
+
+func TestIPSubtractIPv6Borrow(t *testing.T) {
+	// MaxInt64 = 0x7fffffffffffffff.
+	// "::7fff:ffff:ffff:ffff" has lo = MaxInt64, hi = 0.
+	// Subtracting "::" (lo=0) gives diff = MaxInt64 exactly — should succeed.
+	got, err := IPSubtract("::7fff:ffff:ffff:ffff", "::")
+	fatalOnErr(t, err)
+	if got != int64(^uint64(0)>>1) {
+		t.Errorf("got %d, want MaxInt64", got)
+	}
+	// "::8000:0:0:0" has lo = MaxInt64+1 = 0x8000000000000000.
+	// diff = MaxInt64+1 > MaxInt64 — should error.
+	_, err = IPSubtract("::8000:0:0:0", "::")
+	wantErr(t, err)
+	// High bits differ — always errors.
+	_, err = IPSubtract("fd00::1", "2001:db8::1")
 	wantErr(t, err)
 }
