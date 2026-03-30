@@ -114,7 +114,7 @@ variable "bastion_ip" {
   }
 }
 
-# ip_in_cidrs — find which CIDRs in a list contain an IP.
+# cidrs_containing_ip — find which CIDRs in a list contain an IP.
 #
 # Use when: routing decisions — given an IP, which VRF, VPC, or security zone
 # does it belong to? Returns a list because the input may contain overlapping
@@ -127,7 +127,7 @@ locals {
   }
 
   request_ip     = "10.0.1.55"
-  matching_zones = provider::networkutils::ip_in_cidrs(
+  matching_zones = provider::networkutils::cidrs_containing_ip(
     local.request_ip,
     values(local.zone_cidrs)
   )
@@ -473,7 +473,7 @@ output "nat64_allowlist"     { value = local.nat64_allowlist }
 output "nat64_allowlist_hex" { value = local.nat64_allowlist_hex }
 output "full_allowlist"      { value = local.full_allowlist }
 
-# nat64_ipv4_cidr_to_ipv6_cidr — convert a single IPv4 CIDR to its NAT64 IPv6 CIDR.
+# nat64_synthesize_cidr — convert a single IPv4 CIDR to its NAT64 IPv6 CIDR.
 #
 # Use when: you need just one conversion — e.g. expressing a single IPv4 pool
 # CIDR in IPv6 form for a route advertisement or NAT64 pool configuration.
@@ -481,7 +481,7 @@ output "full_allowlist"      { value = local.full_allowlist }
 # contiguous in the IPv6 address).
 locals {
   ipv4_pool      = "203.0.113.0/24"
-  ipv6_pool      = provider::networkutils::nat64_ipv4_cidr_to_ipv6_cidr(local.ipv4_pool, var.nat64_prefix)
+  ipv6_pool      = provider::networkutils::nat64_synthesize_cidr(local.ipv4_pool, var.nat64_prefix)
   # → "64:ff9b::203.0.113.0/120"
 }
 

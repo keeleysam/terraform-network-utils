@@ -392,20 +392,20 @@ func TestNAT64Extract(t *testing.T) {
 	}
 }
 
-func TestNAT64IPv4CIDRToIPv6CIDR(t *testing.T) {
-	got, err := NAT64IPv4CIDRToIPv6CIDR("192.0.2.0/24", "64:ff9b::/96", false)
+func TestNAT64SynthesizeCIDR(t *testing.T) {
+	got, err := NAT64SynthesizeCIDR("192.0.2.0/24", "64:ff9b::/96", false)
 	fatalOnErr(t, err)
 	if got != "64:ff9b::c000:200/120" {
 		t.Errorf("got %q", got)
 	}
 
-	gotMixed, err := NAT64IPv4CIDRToIPv6CIDR("192.0.2.0/24", "64:ff9b::/96", true)
+	gotMixed, err := NAT64SynthesizeCIDR("192.0.2.0/24", "64:ff9b::/96", true)
 	fatalOnErr(t, err)
 	if gotMixed != "64:ff9b::192.0.2.0/120" {
 		t.Errorf("mixed: got %q", gotMixed)
 	}
 
-	_, err = NAT64IPv4CIDRToIPv6CIDR("10.0.0.0/8", "2001:db8::/48", false)
+	_, err = NAT64SynthesizeCIDR("10.0.0.0/8", "2001:db8::/48", false)
 	wantErr(t, err)
 }
 
@@ -554,20 +554,20 @@ func TestIPInCIDR(t *testing.T) {
 	}
 }
 
-func TestIPInCIDRs(t *testing.T) {
-	got, err := IPInCIDRs("10.0.1.5", []string{"10.0.0.0/24", "10.0.1.0/24", "192.168.0.0/16"})
+func TestCIDRsContainingIP(t *testing.T) {
+	got, err := CIDRsContainingIP("10.0.1.5", []string{"10.0.0.0/24", "10.0.1.0/24", "192.168.0.0/16"})
 	fatalOnErr(t, err)
 	if len(got) != 1 || got[0] != "10.0.1.0/24" {
 		t.Errorf("got %v", got)
 	}
 	// No match
-	got, err = IPInCIDRs("1.2.3.4", []string{"10.0.0.0/8"})
+	got, err = CIDRsContainingIP("1.2.3.4", []string{"10.0.0.0/8"})
 	fatalOnErr(t, err)
 	if len(got) != 0 {
 		t.Errorf("expected empty, got %v", got)
 	}
 	// Multiple matches (overlapping CIDRs)
-	got, err = IPInCIDRs("10.0.1.5", []string{"10.0.0.0/8", "10.0.1.0/24"})
+	got, err = CIDRsContainingIP("10.0.1.5", []string{"10.0.0.0/8", "10.0.1.0/24"})
 	fatalOnErr(t, err)
 	if len(got) != 2 {
 		t.Errorf("expected 2 matches, got %v", got)

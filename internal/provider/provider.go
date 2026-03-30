@@ -50,7 +50,7 @@ func (p *NetworkUtilsProvider) Functions(_ context.Context) []func() function.Fu
 		functions.NewCidrExpandFunction,
 		functions.NewRangeToCidrsFunction,
 		functions.NewIpInCidrFunction,
-		functions.NewIpInCidrsFunction,
+		functions.NewCidrsContainingIpFunction,
 		functions.NewCidrContainsFunction,
 		functions.NewCidrOverlapsFunction,
 		functions.NewCidrHostCountFunction,
@@ -72,7 +72,7 @@ func (p *NetworkUtilsProvider) Functions(_ context.Context) []func() function.Fu
 		functions.NewNat64SynthesizeFunction,
 		functions.NewNat64ExtractFunction,
 		functions.NewNat64PrefixValidFunction,
-		functions.NewNat64IPv4CIDRToIPv6CIDRFunction,
+		functions.NewNat64SynthesizeCIDRFunction,
 		functions.NewNat64SynthesizeCIDRsFunction,
 		functions.NewNptv6TranslateFunction,
 		// Dual / mixed notation

@@ -22,7 +22,7 @@ The **Backed by** column matters for understanding where bugs live. Functions ba
 | `range_to_cidrs` | `(first_ip string, last_ip string)` | `list(string)` | netipx `IPRange.Prefixes()` |
 | `cidr_find_free` | `(pool list(string), used list(string), prefix_len number)` | `string\|null` | netipx `IPSet.RemoveFreePrefix()` |
 | `ip_in_cidr` | `(ip string, cidr string)` | `bool` | `net/netip` `Prefix.Contains` |
-| `ip_in_cidrs` | `(ip string, cidrs list(string))` | `list(string)` | `net/netip` `Prefix.Contains` |
+| `cidrs_containing_ip` | `(ip string, cidrs list(string))` | `list(string)` | `net/netip` `Prefix.Contains` |
 | `cidr_contains` | `(cidr string, other string)` | `bool` | netipx `IPSet.ContainsPrefix/Contains` |
 | `cidr_overlaps` | `(a string, b string)` | `bool` | `net/netip` `Prefix.Overlaps` |
 | `cidrs_overlap_any` | `(a list(string), b list(string))` | `bool` | netipx `IPSet.OverlapsPrefix` |
@@ -44,7 +44,7 @@ The **Backed by** column matters for understanding where bugs live. Functions ba
 | `nat64_synthesize` | `(ipv4 string, prefix string [, use_hex bool])` | `string` | custom (RFC 6052 §2.2) |
 | `nat64_extract` | `(ipv6 string [, nat64_prefix string])` | `string` | custom (RFC 6052 §2.2) |
 | `nat64_synthesize_cidrs` | `(ipv4_cidrs list(string), prefix string [, use_hex bool])` | `list(string)` | custom (RFC 6052 §2.2) |
-| `nat64_ipv4_cidr_to_ipv6_cidr` | `(ipv4_cidr string, prefix string [, use_hex bool])` | `string` | custom (RFC 6052 §2.2) |
+| `nat64_synthesize_cidr` | `(ipv4_cidr string, prefix string [, use_hex bool])` | `string` | custom (RFC 6052 §2.2) |
 | `nptv6_translate` | `(ipv6 string, from_prefix string, to_prefix string)` | `string` | custom (RFC 6296 checksum-neutral) |
 | `ip_to_mixed_notation` | `(ip string)` | `string` | custom (RFC 5952 mixed format) |
 | `ipv4_to_ipv4_mapped` | `(ipv4 string)` | `string` | custom (RFC 4291 §2.5.5.2) |
@@ -221,16 +221,16 @@ provider::networkutils::ip_in_cidr("10.0.2.50", "10.0.1.0/24") # → false
 
 ---
 
-#### `ip_in_cidrs`
+#### `cidrs_containing_ip`
 
 ```
-ip_in_cidrs(ip string, cidrs list(string)) → list(string)
+cidrs_containing_ip(ip string, cidrs list(string)) → list(string)
 ```
 
 Returns every CIDR in `cidrs` that contains `ip`. Returns an empty list if none match. Multiple CIDRs may match if the list contains overlapping prefixes.
 
 ```hcl
-provider::networkutils::ip_in_cidrs("10.0.1.5", ["10.0.0.0/8", "10.0.1.0/24", "192.168.0.0/16"])
+provider::networkutils::cidrs_containing_ip("10.0.1.5", ["10.0.0.0/8", "10.0.1.0/24", "192.168.0.0/16"])
 # → ["10.0.0.0/8", "10.0.1.0/24"]
 ```
 
@@ -563,16 +563,16 @@ locals {
 
 ---
 
-#### `nat64_ipv4_cidr_to_ipv6_cidr`
+#### `nat64_synthesize_cidr`
 
 ```
-nat64_ipv4_cidr_to_ipv6_cidr(ipv4_cidr string, nat64_prefix string [, use_hex bool]) → string
+nat64_synthesize_cidr(ipv4_cidr string, nat64_prefix string [, use_hex bool]) → string
 ```
 
 Converts a single IPv4 CIDR to its NAT64 IPv6 CIDR equivalent. Only `/64` and `/96` NAT64 prefixes are supported.
 
 ```hcl
-provider::networkutils::nat64_ipv4_cidr_to_ipv6_cidr("192.0.2.0/24", "64:ff9b::/96")
+provider::networkutils::nat64_synthesize_cidr("192.0.2.0/24", "64:ff9b::/96")
 # → "64:ff9b::192.0.2.0/120"
 ```
 

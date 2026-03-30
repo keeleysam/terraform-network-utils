@@ -7,15 +7,15 @@ import (
 	"github.com/keeleysam/terraform-provider-networkutils/internal/iputil"
 )
 
-type Nat64IPv4CIDRToIPv6CIDRFunction struct{}
+type Nat64SynthesizeCIDRFunction struct{}
 
-func NewNat64IPv4CIDRToIPv6CIDRFunction() function.Function { return &Nat64IPv4CIDRToIPv6CIDRFunction{} }
+func NewNat64SynthesizeCIDRFunction() function.Function { return &Nat64SynthesizeCIDRFunction{} }
 
-func (f *Nat64IPv4CIDRToIPv6CIDRFunction) Metadata(_ context.Context, _ function.MetadataRequest, resp *function.MetadataResponse) {
-	resp.Name = "nat64_ipv4_cidr_to_ipv6_cidr"
+func (f *Nat64SynthesizeCIDRFunction) Metadata(_ context.Context, _ function.MetadataRequest, resp *function.MetadataResponse) {
+	resp.Name = "nat64_synthesize_cidr"
 }
 
-func (f *Nat64IPv4CIDRToIPv6CIDRFunction) Definition(_ context.Context, _ function.DefinitionRequest, resp *function.DefinitionResponse) {
+func (f *Nat64SynthesizeCIDRFunction) Definition(_ context.Context, _ function.DefinitionRequest, resp *function.DefinitionResponse) {
 	resp.Definition = function.Definition{
 		Summary: "Convert a single IPv4 CIDR to its NAT64 IPv6 CIDR equivalent",
 		MarkdownDescription: "Returns the IPv6 CIDR that corresponds to `ipv4_cidr` under the given NAT64 `prefix`. " +
@@ -37,7 +37,7 @@ func (f *Nat64IPv4CIDRToIPv6CIDRFunction) Definition(_ context.Context, _ functi
 	}
 }
 
-func (f *Nat64IPv4CIDRToIPv6CIDRFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
+func (f *Nat64SynthesizeCIDRFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
 	var ipv4CIDR, nat64Prefix string
 	var useHexArgs []bool
 	resp.Error = function.ConcatFuncErrors(resp.Error, req.Arguments.Get(ctx, &ipv4CIDR, &nat64Prefix, &useHexArgs))
@@ -46,7 +46,7 @@ func (f *Nat64IPv4CIDRToIPv6CIDRFunction) Run(ctx context.Context, req function.
 	}
 	useMixed := len(useHexArgs) == 0 || !useHexArgs[0]
 
-	result, err := iputil.NAT64IPv4CIDRToIPv6CIDR(ipv4CIDR, nat64Prefix, useMixed)
+	result, err := iputil.NAT64SynthesizeCIDR(ipv4CIDR, nat64Prefix, useMixed)
 	if err != nil {
 		resp.Error = function.NewFuncError(err.Error())
 		return

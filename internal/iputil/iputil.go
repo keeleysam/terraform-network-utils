@@ -180,7 +180,7 @@ func IPInCIDR(ipStr, cidrStr string) (bool, error) {
 }
 
 // IPInCIDRs returns all CIDRs in cidrStrs that contain ip.
-func IPInCIDRs(ipStr string, cidrStrs []string) ([]string, error) {
+func CIDRsContainingIP(ipStr string, cidrStrs []string) ([]string, error) {
 	ip, err := ParseAddr(ipStr)
 	if err != nil {
 		return nil, err
@@ -782,7 +782,7 @@ func nat64IPv6PrefixLenForIPv4(nat64PL, ipv4PL int) (int, error) {
 
 // NAT64IPv4CIDRToIPv6CIDR converts an IPv4 CIDR to its equivalent IPv6 CIDR
 // under the given NAT64 prefix. Only /64 and /96 NAT64 prefixes are supported.
-func NAT64IPv4CIDRToIPv6CIDR(ipv4CIDRStr, nat64PrefixStr string, useMixed bool) (string, error) {
+func NAT64SynthesizeCIDR(ipv4CIDRStr, nat64PrefixStr string, useMixed bool) (string, error) {
 	ipv4Prefix, err := ParsePrefix(ipv4CIDRStr)
 	if err != nil {
 		return "", err
@@ -819,7 +819,7 @@ func NAT64IPv4CIDRToIPv6CIDR(ipv4CIDRStr, nat64PrefixStr string, useMixed bool) 
 func NAT64SynthesizeCIDRs(ipv4CIDRs []string, nat64PrefixStr string, useMixed bool) ([]string, error) {
 	result := make([]string, 0, len(ipv4CIDRs))
 	for _, c := range ipv4CIDRs {
-		s, err := NAT64IPv4CIDRToIPv6CIDR(c, nat64PrefixStr, useMixed)
+		s, err := NAT64SynthesizeCIDR(c, nat64PrefixStr, useMixed)
 		if err != nil {
 			return nil, fmt.Errorf("converting %q: %w", c, err)
 		}
